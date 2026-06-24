@@ -1,0 +1,52 @@
+from __future__ import annotations
+
+from .config_models import AgentProfile, BaseSystemPrompt
+
+
+def build_system_prompt(base_prompt: BaseSystemPrompt, agent: AgentProfile) -> str:
+    lines: list[str] = [
+        "Purpose:",
+        base_prompt.purpose,
+        "",
+        "Base instructions:",
+    ]
+    lines.extend(f"- {instruction}" for instruction in base_prompt.instructions)
+    lines.extend(
+        [
+            "",
+            f"Active agent: {agent.slug} ({agent.name})",
+            f"Role: {agent.role}",
+            "",
+            "Boundaries:",
+        ]
+    )
+    lines.extend(f"- {boundary}" for boundary in agent.boundaries)
+    lines.extend(
+        [
+            "",
+            "Do's:",
+        ]
+    )
+    lines.extend(f"- {item}" for item in agent.dos)
+    lines.extend(
+        [
+            "",
+            "Don'ts:",
+        ]
+    )
+    lines.extend(f"- {item}" for item in agent.donts)
+    lines.extend(
+        [
+            "",
+            "Behaviour:",
+        ]
+    )
+    lines.extend(f"- {item}" for item in agent.behaviour)
+    lines.extend(
+        [
+            "",
+            "Operating rule:",
+            "- Do not rely on public knowledge. Work from the provided repository context and user instructions only.",
+        ]
+    )
+    return "\n".join(lines)

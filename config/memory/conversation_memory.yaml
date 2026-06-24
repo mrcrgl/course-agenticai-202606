@@ -1,0 +1,31 @@
+slug: conversation_memory
+name: Conversation Memory
+schema:
+  fields:
+    - name: summary
+      description: Short memory summary of the most relevant stable context.
+      optional: false
+    - name: preferences
+      description: Durable user preferences, constraints, or recurring instructions.
+      optional: true
+    - name: open_items
+      description: Open questions, pending follow-ups, or unresolved tasks.
+      optional: true
+derivation:
+  trigger:
+    - on_llm_reply
+    - on_thread_close
+  prompt: >-
+    Derive a concise, agent-specific memory entry from the conversation.
+    Capture only useful, durable information that should be remembered later.
+    Prefer stable preferences, ongoing tasks, repeated constraints, and open questions.
+    Do not repeat transient chatter.
+    Return YAML only, using the schema fields below.
+  score_threshold: 0.65
+retention:
+  max_items: 20
+  max_ttl: 2592000
+  prune_strategy: oldest_first
+injection:
+  last_n_entries: 5
+  inject_as: system_prompt

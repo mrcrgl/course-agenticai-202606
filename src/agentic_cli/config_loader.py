@@ -1,0 +1,176 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from .config_models import (
+    AgentProfile,
+    BaseSystemPrompt,
+    MemoryDerivationSpec,
+    MemoryFieldSpec,
+    MemoryInjectionSpec,
+    MemoryRetentionSpec,
+    MemoryStrategyProfile,
+)
+from .yaml_store import read_yaml
+
+
+def load_base_system_prompt(config_dir: Path) -> BaseSystemPrompt:
+    data = read_yaml(config_dir / "base_system_prompt.yaml")
+    if not isinstance(data, dict):
+        raise ValueError("base_system_prompt.yaml must contain a mapping")
+    return BaseSystemPrompt(
+        purpose=str(data["purpose"]).strip(),
+        instructions=_as_string_tuple(data.get("instructions", ())),
+    )
+
+
+def load_agent_profile(config_dir: Path, slug: str | None) -> AgentProfile:
+    agent_path = _resolve_agent_path(config_dir, slug)
+    return _load_agent_profile(agent_path)
+
+
+def list_agent_profiles(config_dir: Path) -> tuple[AgentProfile, ...]:
+    agents_dir = config_dir / "agents"
+    profiles = tuple(_load_agent_profile(path) for path in sorted(agents_dir.glob("*.yaml")))
+    return profiles
+
+
+def load_memory_strategy(config_dir: Path, slug: str) -> MemoryStrategyProfile:
+    strategy_path = config_dir / "memory" / f"{slug}.yaml"
+    return _load_memory_strategy(strategy_path)
+
+
+def list_memory_strategies(config_dir: Path) -> tuple[MemoryStrategyProfile, ...]:
+    memory_dir = config_dir / "memory"
+    if not memory_dir.exists():
+        return ()
+    return tuple(_load_memory_strategy(path) for path in sorted(memory_dir.glob("*.yaml")))
+
+
+def load_agent_memory_strategies(config_dir: Path, agent: AgentProfile) -> tuple[MemoryStrategyProfile, ...]:
+    return tuple(load_memory_strategy(config_dir, slug) for slug in agent.memory_strategies)
+
+
+def _resolve_agent_path(config_dir: Path, slug: str | None) -> Path:
+    agents_dir = config_dir / "agents"
+    if slug:
+        return agents_dir / f"{slug}.yaml"
+
+    default_agent = _find_default_agent_path(agents_dir)
+    if default_agent is None:
+        raise ValueError(f"{agents_dir} does not define a default agent")
+    return default_agent
+
+
+def _as_string_tuple(value: object) -> tuple[str, ...]:
+    if value is None:
+        return ()
+    if isinstance(value, str):
+        return (value.strip(),) if value.strip() else ()
+    if not isinstance(value, (list, tuple)):
+        return (str(value).strip(),)
+    return tuple(str(item).strip() for item in value if str(item).strip())
+
+
+def _as_bool(value: Any) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        normalized = value.strip().lower()
+        if normalized in {"true", "yes", "1", "on"}:
+            return True
+        if normalized in {"false", "no", "0", "off", ""}:
+            return False
+    return bool(value)
+
+
+def _find_default_agent_path(agents_dir: Path) -> Path | None:
+    candidates: list[Path] = []
+    for path in sorted(agents_dir.glob("*.yaml")):
+        data = read_yaml(path)
+        if isinstance(data, dict) and _as_bool(data.get("default", False)):
+            candidates.append(path)
+    if len(candidates) > 1:
+        names = ", ".join(path.name for path in candidates)
+        raise ValueError(f"multiple default agents configured: {names}")
+    return candidates[0] if candidates else None
+
+
+def _load_agent_profile(agent_path: Path) -> AgentProfile:
+    data = read_yaml(agent_path)
+    if not isinstance(data, dict):
+        raise ValueError(f"{agent_path} must contain a mapping")
+    return AgentProfile(
+        slug=str(data["slug"]).strip(),
+        name=str(data["name"]).strip(),
+        default=_as_bool(data.get("default", False)),
+        model=str(data.get("model", "")).strip(),
+        memory_strategies=_as_string_tuple(data.get("memory_strategies", ())),
+        role=str(data["role"]).strip(),
+        boundaries=_as_string_tuple(data.get("boundaries", ())),
+        dos=_as_string_tuple(data.get("dos", ())),
+        donts=_as_string_tuple(data.get("donts", ())),
+        behaviour=_as_string_tuple(data.get("behaviour", ())),
+    )
+
+
+def _load_memory_strategy(strategy_path: Path) -> MemoryStrategyProfile:
+    data = read_yaml(strategy_path)
+    if not isinstance(data, dict):
+        raise ValueError(f"{strategy_path} must contain a mapping")
+
+    schema = data.get("schema", {})
+    if not isinstance(schema, dict):
+        raise ValueError(f"{strategy_path} schema must contain a mapping")
+
+    derivation = data.get("derivation", {})
+    if not isinstance(derivation, dict):
+        raise ValueError(f"{strategy_path} derivation must contain a mapping")
+
+    retention = data.get("retention", {})
+    if not isinstance(retention, dict):
+        raise ValueError(f"{strategy_path} retention must contain a mapping")
+
+    injection = data.get("injection", {})
+    if not isinstance(injection, dict):
+        raise ValueError(f"{strategy_path} injection must contain a mapping")
+
+    return MemoryStrategyProfile(
+        slug=str(data["slug"]).strip(),
+        name=str(data["name"]).strip(),
+        schema_fields=_load_memory_fields(schema.get("fields", ())),
+        derivation=MemoryDerivationSpec(
+            triggers=_as_string_tuple(derivation.get("trigger", ())),
+            prompt=str(derivation["prompt"]).strip(),
+            score_threshold=float(derivation.get("score_threshold", 0.0)),
+        ),
+        retention=MemoryRetentionSpec(
+            max_items=int(retention.get("max_items", 0)),
+            max_ttl=int(retention.get("max_ttl", 0)),
+            prune_strategy=str(retention.get("prune_strategy", "oldest_first")).strip(),
+        ),
+        injection=MemoryInjectionSpec(
+            last_n_entries=int(injection.get("last_n_entries", 0)),
+            inject_as=str(injection.get("inject_as", "system_prompt")).strip(),
+        ),
+    )
+
+
+def _load_memory_fields(value: object) -> tuple[MemoryFieldSpec, ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, list):
+        raise ValueError("schema.fields must contain a list")
+    fields: list[MemoryFieldSpec] = []
+    for item in value:
+        if not isinstance(item, dict):
+            raise ValueError("schema.fields entries must contain mappings")
+        fields.append(
+            MemoryFieldSpec(
+                name=str(item["name"]).strip(),
+                description=str(item["description"]).strip(),
+                optional=_as_bool(item.get("optional", False)),
+            )
+        )
+    return tuple(fields)
