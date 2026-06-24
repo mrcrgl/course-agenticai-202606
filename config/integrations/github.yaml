@@ -1,0 +1,5 @@
+key: github
+name: GitHub MCP
+url: https://api.githubcopilot.com/mcp/
+headers:
+  Authorization: "Bearer ${GITHUB_PAT}"

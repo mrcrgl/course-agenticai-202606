@@ -16,6 +16,7 @@ class AgentProfile:
     default: bool
     model: str
     memory_strategies: tuple[str, ...]
+    tool_policy: tuple[str, ...]
     role: str
     boundaries: tuple[str, ...]
     dos: tuple[str, ...]
@@ -48,13 +49,29 @@ class MemoryRetentionSpec:
 class MemoryInjectionSpec:
     last_n_entries: int
     inject_as: str
+    top_k: int
+    score_threshold: float
 
 
 @dataclass(frozen=True, slots=True)
 class MemoryStrategyProfile:
     slug: str
     name: str
+    embedded: bool
     schema_fields: tuple[MemoryFieldSpec, ...]
     derivation: MemoryDerivationSpec
     retention: MemoryRetentionSpec
     injection: MemoryInjectionSpec
+
+
+@dataclass(frozen=True, slots=True)
+class MCPIntegrationProfile:
+    key: str
+    name: str
+    url: str
+    headers: tuple[tuple[str, str], ...]
+
+
+@dataclass(frozen=True, slots=True)
+class FilesystemWhitelistProfile:
+    paths: tuple[str, ...]

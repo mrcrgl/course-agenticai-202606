@@ -1,0 +1,4 @@
+key: documents
+name: Documents MCP
+url: http://127.0.0.1:8001/mcp
+headers: {}

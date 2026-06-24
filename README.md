@@ -8,6 +8,8 @@ An educational Python CLI for experimenting with an agentic chat loop, YAML-base
 - Reads durable configuration from `./config` YAML files.
 - Writes chat audit records and derived memory entries to `./state`.
 - Sends chat messages to an OpenAI-compatible streaming chat completions endpoint.
+- Can compare two strings by generating embeddings and computing cosine similarity.
+- Can store embedded memory in a local Qdrant instance for semantic retrieval.
 - Lets you switch between short-slug agents such as `tutor` and `architect`.
 
 ## Requirements
@@ -40,6 +42,10 @@ Edit `.env` to match your environment:
 AGENTIC_API_BASE_URL=https://api.openai.com/v1
 AGENTIC_API_KEY=your-api-key
 AGENTIC_MODEL=gpt-4.1
+AGENTIC_EMBEDDING_MODEL=text-embedding-3-small
+AGENTIC_QDRANT_URL=http://localhost:6333
+AGENTIC_SKILL_MAX_USER_MESSAGES=5
+BRAVE_SEARCH_API_KEY=your-brave-search-api-key
 AGENTIC_CONFIG_DIR=./config
 AGENTIC_STATE_DIR=./state
 ```
@@ -48,13 +54,22 @@ Notes:
 
 - `AGENTIC_API_BASE_URL` must point to an OpenAI-compatible chat completions endpoint root.
 - `AGENTIC_MODEL` is the default model name. You can also set a model per agent in `config/agents/*.yaml`.
+- `AGENTIC_EMBEDDING_MODEL` is the default model name for the `compare` command.
+- `AGENTIC_QDRANT_URL` points to the local Qdrant endpoint used for embedded memory strategies.
+- `AGENTIC_SKILL_MAX_USER_MESSAGES` controls how long an activated skill stays loaded before auto-offload.
+- `BRAVE_SEARCH_API_KEY` is used by the `web_search` builtin tool and is sent as `X-Subscription-Token` to Brave Search.
 - `config/` is the source of truth for user-maintained YAML configuration.
 - `state/` is the source of truth for runtime audit logs and other transient persistence.
+- `config/filesystem_whitelist.yaml` controls which local folders the container shell tool may bind-mount. Relative paths are resolved from the project root.
 
 ## Agent Config
 
 Agent profiles live in `config/agents/` as YAML files.
 Memory strategies live in `config/memory/` as YAML files.
+MCP integration configs live in `config/integrations/` as YAML files.
+The repository includes `config/integrations/documents.yaml` for the local documents server and `config/integrations/github.yaml` for the GitHub MCP server.
+Skills are discovered from `./agents/skills`, `./.skills`, and `~/.agents/skills`.
+Each skill lives in a directory named after the skill and contains a `SKILL.md` file with YAML frontmatter and Markdown instructions.
 
 Each agent should define:
 
@@ -62,6 +77,7 @@ Each agent should define:
 - `name`
 - `default`
 - `model`
+- `tool_policy`
 - `role`
 - `boundaries`
 - `dos`
@@ -92,8 +108,10 @@ Available commands:
 
 ```bash
 PYTHONPATH=src .venv/bin/python -m agentic_cli doctor
+PYTHONPATH=src .venv/bin/python -m agentic_cli compare "foo" "bar"
 PYTHONPATH=src .venv/bin/python -m agentic_cli new my_function
 PYTHONPATH=src .venv/bin/python -m agentic_cli run my_function
+PYTHONPATH=src .venv/bin/python -m agentic_cli mcp-server documents
 PYTHONPATH=src .venv/bin/python -m agentic_cli chat "Hello there"
 ```
 
@@ -141,9 +159,48 @@ Slash commands in interactive mode:
 - `/?` shows available slash commands.
 - `/agents` lists all configured agents.
 - `/agent {slug}` switches the active agent and resets the current conversation context.
+- `/tools` lists all tools and marks the ones enabled for the active agent.
+- `/skills` lists all discovered skills.
+- `/skills active` shows active skills.
+- `/skill activate {name}` activates a skill.
+- `/skill offload {name}` offloads a skill.
 - `/prompt` prints the rendered system prompt for the active agent.
 - `/memory` shows basic memory statistics for the active agent.
 - `/close` derives closing memory and exits the CLI.
+
+Tool policies are configured per agent using exact names or prefixes. A policy like `documents.` enables `document_create`, `document_read`, `document_update`, and `document_list` from the documents MCP server.
+For MCP tools, use the fully qualified name or a prefix for the integration key. For example, `github.` enables every tool exposed by `config/integrations/github.yaml`.
+The builtin skill tools are `skill_activate` and `skill_offload`; both are enabled for the shipped agents.
+The container execution tool is `run_container_shell`. It runs commands in a disposable Docker container and bind-mounts the project root by default so it can write back into the repo.
+You can pass `mount_dir` to use another local folder, but only folders listed in `config/filesystem_whitelist.yaml` are allowed.
+The web search tool is `web_search`. It uses Brave Search's web search endpoint and returns a compact YAML summary of the results.
+
+An MCP integration file looks like this:
+
+```yaml
+key: github
+name: GitHub MCP
+url: https://example.com/mcp
+headers:
+  Authorization: "Bearer ${GITHUB_PAT}"
+```
+
+Only HTTP and HTTPS MCP transports are supported. Stdio transport is intentionally skipped in this project.
+
+The repository ships a local documents server integration:
+
+```bash
+PYTHONPATH=src .venv/bin/python -m agentic_cli mcp-server documents
+```
+
+It reads and writes YAML documents in `state/documents/` over HTTP and is enabled for all shipped agents through `documents.` policies.
+
+Skill handling rules:
+
+- All discovered skills are loaded at chat start as metadata.
+- Activating a skill injects the full `SKILL.md` content into the system prompt.
+- Activated skills auto-offload after `AGENTIC_SKILL_MAX_USER_MESSAGES` user turns.
+- Skill state can be managed manually with `/skills`, `/skills active`, `/skill activate {name}`, and `/skill offload {name}`.
 
 ## Memory
 
@@ -160,8 +217,21 @@ Each memory strategy defines:
 - `retention.prune_strategy`
 - `injection.last_n_entries`
 - `injection.inject_as`
+- `injection.top_k`
+- `injection.score_thrshold`
+- `embedded`
+
+If `embedded: true`, the CLI writes vector records to Qdrant and uses semantic matches during memory injection.
 
 Derived memory entries are written to `state/memory/<agent>/<strategy>/`.
+
+Documents are stored in `state/documents/` as YAML files with document metadata and content.
+
+To run Qdrant locally:
+
+```bash
+docker compose up -d
+```
 
 ## Audit Logs
 

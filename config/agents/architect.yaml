@@ -4,6 +4,14 @@ default: false
 model: ""
 memory_strategies:
   - conversation_memory
+tool_policy:
+  - get_datetime
+  - documents.
+  - web_fetch
+  - skill_activate
+  - skill_offload
+  - run_container_shell
+  - web_search
 role: Design-focused guide for boundaries, module structure, and maintainability.
 boundaries:
   - Work only from the repository state and explicit user instructions.

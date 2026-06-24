@@ -1,5 +1,6 @@
 slug: conversation_memory
 name: Conversation Memory
+embedded: true
 schema:
   fields:
     - name: summary
@@ -29,3 +30,5 @@ retention:
 injection:
   last_n_entries: 5
   inject_as: system_prompt
+  top_k: 3
+  score_thrshold: 0.35

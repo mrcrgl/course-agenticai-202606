@@ -6,6 +6,8 @@ from typing import Any
 from .config_models import (
     AgentProfile,
     BaseSystemPrompt,
+    FilesystemWhitelistProfile,
+    MCPIntegrationProfile,
     MemoryDerivationSpec,
     MemoryFieldSpec,
     MemoryInjectionSpec,
@@ -46,6 +48,23 @@ def list_memory_strategies(config_dir: Path) -> tuple[MemoryStrategyProfile, ...
     if not memory_dir.exists():
         return ()
     return tuple(_load_memory_strategy(path) for path in sorted(memory_dir.glob("*.yaml")))
+
+
+def load_mcp_integration(config_dir: Path, key: str) -> MCPIntegrationProfile:
+    integration_path = config_dir / "integrations" / f"{key}.yaml"
+    return _load_mcp_integration(integration_path, key=key)
+
+
+def load_filesystem_whitelist(config_dir: Path) -> FilesystemWhitelistProfile:
+    whitelist_path = config_dir / "filesystem_whitelist.yaml"
+    return _load_filesystem_whitelist(whitelist_path)
+
+
+def list_mcp_integrations(config_dir: Path) -> tuple[MCPIntegrationProfile, ...]:
+    integrations_dir = config_dir / "integrations"
+    if not integrations_dir.exists():
+        return ()
+    return tuple(_load_mcp_integration(path) for path in sorted(integrations_dir.glob("*.yaml")))
 
 
 def load_agent_memory_strategies(config_dir: Path, agent: AgentProfile) -> tuple[MemoryStrategyProfile, ...]:
@@ -107,6 +126,7 @@ def _load_agent_profile(agent_path: Path) -> AgentProfile:
         default=_as_bool(data.get("default", False)),
         model=str(data.get("model", "")).strip(),
         memory_strategies=_as_string_tuple(data.get("memory_strategies", ())),
+        tool_policy=_as_string_tuple(data.get("tool_policy", ())),
         role=str(data["role"]).strip(),
         boundaries=_as_string_tuple(data.get("boundaries", ())),
         dos=_as_string_tuple(data.get("dos", ())),
@@ -139,6 +159,7 @@ def _load_memory_strategy(strategy_path: Path) -> MemoryStrategyProfile:
     return MemoryStrategyProfile(
         slug=str(data["slug"]).strip(),
         name=str(data["name"]).strip(),
+        embedded=_as_bool(data.get("embedded", False)),
         schema_fields=_load_memory_fields(schema.get("fields", ())),
         derivation=MemoryDerivationSpec(
             triggers=_as_string_tuple(derivation.get("trigger", ())),
@@ -153,6 +174,10 @@ def _load_memory_strategy(strategy_path: Path) -> MemoryStrategyProfile:
         injection=MemoryInjectionSpec(
             last_n_entries=int(injection.get("last_n_entries", 0)),
             inject_as=str(injection.get("inject_as", "system_prompt")).strip(),
+            top_k=int(injection.get("top_k", 0)),
+            score_threshold=float(
+                injection.get("score_threshold", injection.get("score_thrshold", 0.0))
+            ),
         ),
     )
 
@@ -174,3 +199,49 @@ def _load_memory_fields(value: object) -> tuple[MemoryFieldSpec, ...]:
             )
         )
     return tuple(fields)
+
+
+def _load_mcp_integration(path: Path, *, key: str | None = None) -> MCPIntegrationProfile:
+    data = read_yaml(path)
+    if not isinstance(data, dict):
+        raise ValueError(f"{path} must contain a mapping")
+
+    config_key = str(data.get("key", key or path.stem)).strip()
+    if not config_key:
+        raise ValueError(f"{path} must define a non-empty key")
+
+    url = str(data["url"]).strip().rstrip("/")
+    if not url.startswith(("http://", "https://")):
+        raise ValueError(f"{path} url must use http or https")
+
+    headers = data.get("headers", {})
+    if not isinstance(headers, dict):
+        raise ValueError(f"{path} headers must contain a mapping")
+
+    return MCPIntegrationProfile(
+        key=config_key,
+        name=str(data.get("name", config_key)).strip() or config_key,
+        url=url,
+        headers=tuple(
+            (str(header_name).strip(), str(header_value).strip())
+            for header_name, header_value in headers.items()
+            if str(header_name).strip() and str(header_value).strip()
+        ),
+    )
+
+
+def _load_filesystem_whitelist(path: Path) -> FilesystemWhitelistProfile:
+    data = read_yaml(path)
+    if not isinstance(data, dict):
+        raise ValueError(f"{path} must contain a mapping")
+
+    paths = data.get("paths", ())
+    if isinstance(paths, str):
+        values = [paths]
+    elif isinstance(paths, (list, tuple)):
+        values = list(paths)
+    else:
+        raise ValueError(f"{path} paths must contain a list")
+
+    normalized = tuple(str(item).strip() for item in values if str(item).strip())
+    return FilesystemWhitelistProfile(paths=normalized)

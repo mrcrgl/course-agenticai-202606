@@ -13,7 +13,18 @@ This repository is an educational Python project. Keep the code readable, mainta
 - Read runtime settings from `.env` automatically at startup.
 - Treat `./config` as the user-maintained YAML source of truth for models, prompts, and other durable configuration.
 - Treat `./config/memory` as the user-maintained YAML source of truth for memory strategies.
+- Treat `./config/integrations` as the user-maintained YAML source of truth for MCP server configs.
+- Treat `./agents/skills`, `./.skills`, and `~/.agents/skills` as skill discovery roots. Each skill lives in a directory named by the skill name and contains a `SKILL.md` file in the documented format.
+  `SKILL.md` must use YAML frontmatter followed by Markdown body content.
+- Treat `./config/filesystem_whitelist.yaml` as the source of truth for bind-mountable local folders. Resolve relative paths from the project root.
 - Treat `./state` as the runtime persistence area for audit logs, thread memory, and other transient system state.
+- When a memory strategy is embedded, use the configured local Qdrant endpoint for semantic storage and retrieval.
+- Store documents in `./state/documents` through the dedicated documents MCP server and keep tool enablement in agent `tool_policy` values that match exact names or prefixes.
+- For MCP integrations, support HTTP(S) only, expand `${ENV_VAR}` placeholders in header values, and keep stdio out of the tool layer.
+- Load every discovered skill at chat start as metadata, inject active skills in full into the system prompt, and auto-offload active skills after the configured user-message limit for security.
+- The container shell tool must run commands through ephemeral Docker containers (`--rm`) and bind-mount the project root by default so it can write back into the repo.
+- The container shell tool may only mount folders allowed by `./config/filesystem_whitelist.yaml`.
+- The web search tool must use Brave Search's web search endpoint with `X-Subscription-Token` from `BRAVE_SEARCH_API_KEY` in `.env`.
 - Do not read or write durable config or runtime persistence outside `./config` and `./state` unless a change explicitly requires it.
 
 ## Architecture Expectations
@@ -24,6 +35,7 @@ This repository is an educational Python project. Keep the code readable, mainta
 - Add new commands by extending the command registry rather than wiring one-off entry points.
 - Prefer one command module per feature or function area when the surface starts growing.
 - For chat flows, keep prompt composition, transport, and audit logging in separate modules.
+- Keep tool schemas, tool execution, and storage adapters separate from chat orchestration.
 
 ## Dependency Policy
 

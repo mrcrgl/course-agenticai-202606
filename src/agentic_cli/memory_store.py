@@ -42,6 +42,11 @@ def write_memory_record(
     score: float,
     data: dict[str, Any],
     raw_output: str,
+    embedded: bool = False,
+    embedding_model: str | None = None,
+    qdrant_collection: str | None = None,
+    qdrant_point_id: str | None = None,
+    memory_text: str | None = None,
 ) -> Path:
     timestamp = int(time.time())
     path = memory_strategy_dir(state_dir, agent_slug, strategy_slug) / f"{timestamp}_{turn}_{trigger}.yaml"
@@ -55,6 +60,16 @@ def write_memory_record(
         "data": data,
         "raw_output": raw_output,
     }
+    if embedded:
+        record["embedded"] = True
+    if embedding_model:
+        record["embedding_model"] = embedding_model
+    if qdrant_collection:
+        record["qdrant_collection"] = qdrant_collection
+    if qdrant_point_id:
+        record["qdrant_point_id"] = qdrant_point_id
+    if memory_text:
+        record["memory_text"] = memory_text
     write_yaml(path, record)
     return path
 

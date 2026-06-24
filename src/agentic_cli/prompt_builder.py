@@ -3,7 +3,7 @@ from __future__ import annotations
 from .config_models import AgentProfile, BaseSystemPrompt
 
 
-def build_system_prompt(base_prompt: BaseSystemPrompt, agent: AgentProfile) -> str:
+def build_system_prompt(base_prompt: BaseSystemPrompt, agent: AgentProfile, *, skills_section: str = "") -> str:
     lines: list[str] = [
         "Purpose:",
         base_prompt.purpose,
@@ -49,4 +49,6 @@ def build_system_prompt(base_prompt: BaseSystemPrompt, agent: AgentProfile) -> s
             "- Do not rely on public knowledge. Work from the provided repository context and user instructions only.",
         ]
     )
+    if skills_section.strip():
+        lines.extend(["", skills_section.strip()])
     return "\n".join(lines)

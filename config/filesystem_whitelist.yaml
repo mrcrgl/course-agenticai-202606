@@ -1,0 +1,6 @@
+paths:
+  - .
+  - state
+  - config
+  - agents/skills
+  - .skills
