@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+import re
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -12,11 +13,15 @@ class DocumentStoreError(RuntimeError):
     pass
 
 
+_DOCUMENT_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
 def documents_root(state_dir: Path) -> Path:
     return state_dir / "documents"
 
 
 def document_path(state_dir: Path, document_id: str) -> Path:
+    _validate_document_id(document_id)
     return documents_root(state_dir) / f"{document_id}.yaml"
 
 
@@ -101,3 +106,8 @@ def list_documents(state_dir: Path) -> list[dict[str, Any]]:
             )
     records.sort(key=lambda record: (int(record.get("created_at", 0)), str(record.get("name", ""))))
     return records
+
+
+def _validate_document_id(document_id: str) -> None:
+    if not _DOCUMENT_ID_PATTERN.fullmatch(document_id):
+        raise DocumentStoreError(f"invalid document id: {document_id}")
