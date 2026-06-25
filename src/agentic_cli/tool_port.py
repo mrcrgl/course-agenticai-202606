@@ -69,6 +69,7 @@ class ToolPort:
         try:
             return execute_builtin_tool(
                 state_dir=self.state_dir,
+                agent=agent,
                 tool_name=tool_name,
                 arguments=arguments,
                 skill_service=self.skill_service,

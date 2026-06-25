@@ -4,27 +4,21 @@ import re
 import os
 import subprocess
 import time
-from dataclasses import dataclass
 from datetime import datetime
 from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
 from .document_store import create_document
+from .job_tools import job_tool_definitions
+from .tool_definitions import BuiltinToolDefinition
+from .config_models import AgentProfile
 from .skills_service import SkillService, SkillServiceError
 from .tool_models import ToolExecutionResult, ToolSummary
-
-
-@dataclass(frozen=True, slots=True)
-class BuiltinToolDefinition:
-    name: str
-    description: str
-    parameters: dict[str, Any]
-    handler: Callable[[Path, dict[str, Any]], ToolExecutionResult]
 
 
 def builtin_tool_definitions() -> tuple[BuiltinToolDefinition, ...]:
@@ -131,6 +125,7 @@ def builtin_tool_definitions() -> tuple[BuiltinToolDefinition, ...]:
             },
             handler=_tool_web_search,
         ),
+        *job_tool_definitions(),
     )
 
 
@@ -168,6 +163,7 @@ def builtin_tool_specs(agent_policies: tuple[str, ...]) -> list[dict[str, Any]]:
 def execute_builtin_tool(
     *,
     state_dir: Path,
+    agent: AgentProfile | None,
     tool_name: str,
     arguments: dict[str, Any],
     skill_service: SkillService | None = None,
@@ -175,7 +171,7 @@ def execute_builtin_tool(
     tool = _builtin_tool_map().get(tool_name)
     if tool is None:
         raise ValueError(f"unknown builtin tool: {tool_name}")
-    return tool.handler(state_dir, arguments, skill_service)
+    return tool.handler(state_dir, agent, arguments, skill_service)
 
 
 def _builtin_tool_map() -> dict[str, BuiltinToolDefinition]:
@@ -188,7 +184,12 @@ def _tool_enabled(tool_name: str, policies: tuple[str, ...]) -> bool:
     return any(tool_name == policy or tool_name.startswith(policy) for policy in policies)
 
 
-def _tool_get_datetime(_: Path, __: dict[str, Any], ___: SkillService | None = None) -> ToolExecutionResult:
+def _tool_get_datetime(
+    _: Path,
+    __: AgentProfile | None,
+    ___: dict[str, Any],
+    ____: SkillService | None = None,
+) -> ToolExecutionResult:
     now = time.time()
     current = datetime.now().astimezone().isoformat(timespec="seconds")
     return ToolExecutionResult(
@@ -199,8 +200,9 @@ def _tool_get_datetime(_: Path, __: dict[str, Any], ___: SkillService | None = N
 
 def _tool_web_fetch(
     state_dir: Path,
+    _: AgentProfile | None,
     arguments: dict[str, Any],
-    _: SkillService | None = None,
+    __: SkillService | None = None,
 ) -> ToolExecutionResult:
     url = str(arguments["url"]).strip()
     store_as_document = bool(arguments.get("store_as_document", False))
@@ -256,6 +258,7 @@ def _tool_web_fetch(
 
 def _tool_skill_activate(
     _: Path,
+    __: AgentProfile | None,
     arguments: dict[str, Any],
     skill_service: SkillService | None = None,
 ) -> ToolExecutionResult:
@@ -280,6 +283,7 @@ def _tool_skill_activate(
 
 def _tool_skill_offload(
     _: Path,
+    __: AgentProfile | None,
     arguments: dict[str, Any],
     skill_service: SkillService | None = None,
 ) -> ToolExecutionResult:
@@ -304,8 +308,9 @@ def _tool_skill_offload(
 
 def _tool_run_container_shell(
     _: Path,
+    __: AgentProfile | None,
     arguments: dict[str, Any],
-    __: SkillService | None = None,
+    ___: SkillService | None = None,
 ) -> ToolExecutionResult:
     command = str(arguments["command"]).strip()
     if not command:
@@ -370,6 +375,7 @@ def _tool_run_container_shell(
 
 def _tool_web_search(
     _: Path,
+    __: AgentProfile | None,
     arguments: dict[str, Any],
     skill_service: SkillService | None = None,
 ) -> ToolExecutionResult:

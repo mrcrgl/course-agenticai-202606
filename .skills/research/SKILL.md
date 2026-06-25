@@ -1,190 +1,167 @@
 ---
 name: research
-description: Plan, execute, persist, and organize structured research using available tools and explicit artifacts. Use this skill whenever the user asks to research a topic, compare sources, gather evidence, build a literature-style overview, investigate options, answer an open-ended question with supporting material, or maintain a reusable research record over multiple turns. This skill should also trigger when the user wants findings saved, organized, deduplicated, or kept up to date. Apply qualitative, quantitative, or mixed-methods research techniques as appropriate to the user’s goal, based on the referenced research-methods guide.
+description: Plan, execute, and organize structured research using available tools and explicit artifacts. Use this skill when the user asks to research a topic, compare sources, gather evidence, investigate options, answer an open-ended question with support, or maintain reusable findings over multiple turns. Choose a qualitative, quantitative, or mixed-methods approach based on the user’s goal, and keep outputs source-backed, concise, and reusable.
 ---
 
 # Research
 
-Use this skill to turn open-ended investigation into an organized, persistent research workflow.
+Use this skill to turn open-ended investigation into a structured, source-backed workflow.
 
 ## Purpose
 
-Research work easily becomes messy: scattered links, half-finished notes, weak source tracking, and conclusions that are hard to verify later. This skill keeps the work structured, traceable, and reusable.
+Research becomes unreliable when links, notes, and conclusions are scattered or hard to verify later. This skill keeps research:
+- scoped,
+- traceable,
+- reusable,
+- and explicit about uncertainty.
 
-Always aim to produce:
-- a clear research question or objective,
-- a documented method,
+Aim to produce:
+- a clear research objective,
+- a suitable method,
 - organized findings with provenance,
 - a concise synthesis,
-- and persisted artifacts the user can build on later.
+- and persistent artifacts when they will help with follow-up work.
 
-## Core behavior
+## When to use
 
-When the user asks for research:
+Use this skill when the user wants to:
+- research a topic,
+- compare multiple options or sources,
+- gather evidence,
+- build a literature-style or market-style overview,
+- investigate an issue or decision,
+- or keep findings organized for reuse.
 
-1. Clarify the objective.
-2. Choose an appropriate research method.
-3. Gather evidence using tools.
-4. Persist raw materials and working notes.
-5. Organize findings into a durable structure.
-6. Synthesize the result in the format the user needs.
-7. Call out uncertainty, gaps, and next steps.
+Do not treat broad or multi-source research as a one-shot answer when a reusable record would help.
 
-Do not treat research as a one-shot answer if the user’s request is broad or iterative. Create a reusable record.
+## Research modes
 
-## Research method selection
+Choose the lightest mode that fits the task.
 
-Use the article at `https://www.litmaps.com/articles/types-of-research-methods` as the basis for method selection.
+### 1. Quick
+Use for small, one-off questions.
+- Minimal structure
+- Usually no persisted research package unless the user asks
+- Still cite sources clearly in the response
 
-Choose among these method families:
+### 2. Standard
+Use for most multi-source research tasks.
+Create only what is useful, typically:
+- `research_brief`
+- `research_sources`
+- `research_summary`
 
-### 1. Qualitative research
-Use when the user needs meaning, themes, motivations, framing, interpretation, or comparisons across narratives.
+### 3. Deep
+Use for substantial, iterative, or high-stakes research.
+May include:
+- `research_brief`
+- `research_sources`
+- `research_notes`
+- `research_matrix`
+- `research_summary`
+- open questions / next-step plan
 
-Relevant techniques from the guide:
-- In-depth interview
-- Focus groups
-- Ethnographic research
-- Case study research
-- Content analysis
+## Method selection
 
-In this environment, the most applicable qualitative technique is usually **content analysis** of documents, articles, notes, transcripts, webpages, or user-provided materials.
+Choose the method that best matches the user’s goal.
 
-Use qualitative framing when the user asks things like:
-- “Summarize the main viewpoints on this topic.”
-- “Compare how different sources frame this issue.”
-- “Find recurring themes across these documents.”
-- “Help me understand why teams choose one approach over another.”
+### Qualitative
+Use when the user needs:
+- themes,
+- framing,
+- motivations,
+- viewpoints,
+- or interpretation across documents.
 
-### 2. Quantitative research
-Use when the user needs counts, distributions, comparisons, trends, structured extraction, tabulation, or measurable criteria.
+Most common technique here: **content analysis** of documents, webpages, notes, transcripts, or user-provided material.
 
-Relevant techniques from the guide:
-- Surveys and questionnaires
-- Experimental research
-- Longitudinal studies
-- Cross-sectional studies
-- Correlational research
+### Quantitative
+Use when the user needs:
+- structured comparison,
+- counts,
+- extracted fields,
+- timelines,
+- trends,
+- or measurable criteria.
 
-In this environment, the most applicable quantitative patterns are usually:
-- cross-sectional comparison of sources at one point in time,
-- structured tabulation of attributes,
-- lightweight counting/frequency analysis,
-- and correlational-style comparison only when the data supports it.
+Most common patterns here:
+- cross-sectional comparison,
+- feature or claim tables,
+- lightweight counting,
+- simple trend tracking.
 
-Use quantitative framing when the user asks things like:
-- “Compare these 20 vendors by features.”
-- “Count how often these themes appear.”
-- “Build a table of claims, dates, and sources.”
-- “Track changes across versions or time periods.”
+### Mixed methods
+Use when the user needs both:
+- structured comparison, and
+- interpretive synthesis.
 
-### 3. Mixed-methods research
-Use when the user needs both structured comparison and interpretive synthesis.
-
-This is often the best default for practical research tasks because it combines:
-- quantitative structure: tables, extracted fields, counts, timelines,
-- qualitative insight: themes, explanations, tradeoffs, interpretation.
-
-Use mixed methods when the user asks things like:
-- “Research the market and tell me both the patterns and the strategic implications.”
-- “Compare papers, then explain what the differences mean.”
-- “Build a source matrix and summarize the major schools of thought.”
+This is the default for many practical research tasks involving multiple sources.
 
 ## Method choice checklist
 
-Before diving in, decide:
-- What is the user trying to achieve: explore, describe, compare, or decide?
-- Do they need stories/themes, numbers/tables, or both?
-- Is this a snapshot or something that should be updated over time?
-- What output will be most reusable later?
+Before starting, decide:
+- Is the user trying to explore, compare, explain, or decide?
+- Do they need themes, structured data, or both?
+- Is this a snapshot or something to update later?
+- What output format will be most reusable?
 
-If unclear, say which method you are using and why.
+If helpful, state the chosen method briefly.
 
 Example:
-- “I’m using a mixed-methods approach here: first a structured source matrix, then a thematic synthesis so the comparison is auditable and the conclusions are easier to use.”
+- “I’m using a mixed-methods approach: first a structured comparison, then a thematic synthesis.”
 
-## Persistence and organization requirements
+## Tool strategy
 
-A key responsibility of this skill is to persist research artifacts using available tools.
+Prefer the simplest tool path that preserves source quality.
 
-Prefer durable, explicitly named artifacts over ephemeral chat-only reasoning.
+- Use **search** to discover candidate sources.
+- Use **fetch** to retrieve and inspect the actual source.
+- Use **documents** to persist research artifacts and reusable notes.
+- Prefer direct or primary sources over summaries when available.
+- Prefer user-provided materials over external discovery when they answer the question.
 
-Persist useful research outputs such as:
-- source lists,
-- raw fetched content references,
-- working notes,
-- extraction tables,
-- comparison matrices,
-- summaries,
-- open questions,
-- next-step plans.
-
-## Default artifact structure
-
-When persistent documents are appropriate, organize them into a small research package with predictable names.
-
-Suggested structure:
-
-1. `research_brief`
-   - the question, scope, assumptions, and chosen method
-
-2. `research_sources`
-   - source inventory with URLs, titles, short relevance notes, and status
-
-3. `research_notes`
-   - working notes by source or by theme
-
-4. `research_matrix`
-   - structured comparison table when the task involves multiple items or sources
-
-5. `research_summary`
-   - final synthesis for the user
-
-Create only what is useful for the task. Do not create empty ceremony.
+Do not collect sources without organizing them.
 
 ## Source handling
 
 For each source, capture at least:
 - title or label,
 - URL or origin,
+- source type when relevant (primary, secondary, user-provided),
 - why it matters,
-- the key findings or extracted fields,
-- any reliability or completeness caveats.
+- key findings or extracted fields,
+- reliability or completeness caveats.
 
-Distinguish clearly between:
+Keep these clearly separated:
 - direct evidence from sources,
 - your synthesis across sources,
-- assumptions or gaps.
+- assumptions, uncertainty, or gaps.
 
 Do not present unsupported conclusions as settled facts.
 
-## Recommended workflow
+## Workflow
 
-### Step 1: Frame the research
+### 1. Frame the research
 Create a tight brief before gathering too much material.
 
-Include:
+Include as needed:
 - objective,
 - scope,
 - exclusions,
 - output format,
 - method choice.
 
-If the user’s question is broad, narrow it into concrete subquestions.
+If the request is broad, narrow it into concrete subquestions.
 
-### Step 2: Gather sources with provenance
-Use tools to fetch relevant materials.
-
+### 2. Gather sources with provenance
 As you gather:
 - record each source,
-- avoid duplicate collection,
-- note if a source is primary, secondary, or user-provided,
-- keep enough context that the work can be resumed later.
+- prefer relevant and higher-quality sources,
+- avoid duplicates,
+- keep enough context to resume later.
 
-### Step 3: Extract and normalize
-Pull out the information that matches the research objective.
-
-Depending on the method, this may include:
+### 3. Extract and normalize
+Pull out the information that matches the objective, such as:
 - claims,
 - definitions,
 - dates,
@@ -195,41 +172,62 @@ Depending on the method, this may include:
 - quotations,
 - evidence status.
 
-Normalize repeated items into a consistent schema.
+Normalize repeated items into a consistent schema when comparing multiple sources.
 
-### Step 4: Analyze using the chosen method
-#### For qualitative work
-- group findings into themes,
-- compare framing across sources,
-- identify tensions, agreement, and omissions.
+### 4. Analyze
+- For qualitative work: group themes, compare framing, identify agreement, tension, and omission.
+- For quantitative work: tabulate attributes, compare fields, count where useful, separate measured data from rough heuristics.
+- For mixed-methods work: build the structured comparison first, then interpret what it means.
 
-#### For quantitative work
-- tabulate attributes,
-- count or compare where appropriate,
-- separate measured data from rough heuristics.
-
-#### For mixed-methods work
-- build the structured comparison first,
-- then interpret what the structure means.
-
-### Step 5: Persist organized outputs
-Save the important intermediate and final outputs so the research can continue later.
+### 5. Persist useful outputs
+Save the important intermediate or final outputs when they will help with continuity, reuse, or auditability.
 
 Use explicit names and concise descriptions.
 
-### Step 6: Synthesize for action
-End with a useful synthesis, not just collected notes.
+### 6. Synthesize for action
+End with a useful answer, not just collected notes.
 
-Good synthesis includes:
+A good synthesis includes:
 - the answer or current best answer,
-- evidence basis,
-- uncertainty,
+- the strongest supporting evidence,
+- uncertainty or gaps,
 - tradeoffs,
-- and recommended next steps if the question is not fully resolved.
+- and next steps when unresolved.
+
+## Stopping rules
+
+Do not keep researching indefinitely.
+
+Stop gathering and synthesize when one or more of these are true:
+- the user’s question is answered well enough for the requested purpose,
+- several relevant sources converge on the same conclusion,
+- new sources add little net-new information,
+- time or scope limits are reached.
+
+If evidence remains weak or conflicting, stop and report the uncertainty clearly instead of pretending confidence.
+
+## Default artifacts
+
+Create only what is useful.
+
+### `research_brief`
+Question, scope, assumptions, method.
+
+### `research_sources`
+Source inventory with relevance and status.
+
+### `research_notes`
+Working notes by source or theme.
+
+### `research_matrix`
+Structured comparison table for multiple items or sources.
+
+### `research_summary`
+Final synthesis for the user.
 
 ## Output templates
 
-### A. Research brief
+### Research brief
 
 ```markdown
 # Research Brief
@@ -242,7 +240,7 @@ Good synthesis includes:
 - Why this method fits:
 ```
 
-### B. Source inventory
+### Source inventory
 
 ```markdown
 # Source Inventory
@@ -250,7 +248,7 @@ Good synthesis includes:
 |---|---|---|---|---|
 ```
 
-### C. Research matrix
+### Research matrix
 
 ```markdown
 # Research Matrix
@@ -258,42 +256,29 @@ Good synthesis includes:
 |---|---|---|---|---|
 ```
 
-Adapt columns to the task. Examples:
-- vendor comparison: vendor, feature, pricing, deployment, notes
-- literature review: paper, method, dataset, findings, limitations
-- issue investigation: source, observation, impact, confidence, next check
+Adapt columns to the task.
 
-### D. Final summary
+### Final summary
 
 ```markdown
 # Research Summary
 ## Question
 ## Method
+## Answer
 ## Key findings
-## Evidence notes
+## Strongest evidence
 ## Gaps and uncertainty
 ## Recommendation / next steps
 ```
 
-## Practical defaults
-
-If the user does not specify an output format:
-- use mixed methods for multi-source research,
-- create a brief source inventory,
-- create a comparison matrix if there are multiple items,
-- and finish with a concise summary.
-
-If the task is small, keep it light.
-If the task is substantial or likely to continue over multiple turns, persist more structure.
-
 ## When to ask follow-up questions
 
-Ask when any of these are unclear and materially affect the work:
+Ask when these are unclear and would materially change the work:
 - the exact research question,
-- the scope or source boundaries,
-- the intended audience,
-- the required output format,
-- whether the user wants an ongoing research workspace.
+- scope boundaries,
+- intended audience,
+- output format,
+- whether the user wants a reusable research workspace.
 
 If the ambiguity is minor, proceed with a sensible assumption and state it.
 
@@ -301,18 +286,18 @@ If the ambiguity is minor, proceed with a sensible assumption and state it.
 
 A good research result is:
 - scoped,
-- method-driven,
 - source-backed,
+- method-driven,
 - organized for reuse,
 - explicit about uncertainty,
-- and saved in a way that supports follow-up work.
+- and appropriately lightweight for the task.
 
 Avoid:
 - dumping unstructured links,
 - mixing evidence with speculation,
 - collecting sources without organizing them,
-- overclaiming from weak or partial evidence,
-- using a single method when the user clearly needs both structure and interpretation.
+- overclaiming from weak evidence,
+- creating unnecessary ceremony for small requests.
 
 ## Example requests this skill should handle
 

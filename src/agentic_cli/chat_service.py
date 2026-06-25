@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+import signal
 
 from .audit import next_turn_number
 from .chat_session import ChatSession
@@ -15,6 +16,14 @@ from .ui import render_box
 def run_chat_session(settings: AppSettings, *, message: str | None) -> int:
     settings.config_dir.mkdir(parents=True, exist_ok=True)
     settings.state_dir.mkdir(parents=True, exist_ok=True)
+    session: ChatSession | None = None
+
+    def _handle_sigint(_: int, __: object) -> None:
+        if session is not None:
+            session.close_gracefully(reason="Interrupted by Ctrl+C")
+        raise KeyboardInterrupt
+
+    previous_sigint_handler = signal.signal(signal.SIGINT, _handle_sigint)
 
     try:
         base_prompt = load_base_system_prompt(settings.config_dir)
@@ -102,7 +111,10 @@ def run_chat_session(settings: AppSettings, *, message: str | None) -> int:
             if exit_code != 0:
                 return exit_code
     except KeyboardInterrupt:
-        session.close_gracefully(reason="Interrupted by Ctrl+C")
+        if session is not None:
+            session.close_gracefully(reason="Interrupted by Ctrl+C")
         return 0
+    finally:
+        signal.signal(signal.SIGINT, previous_sigint_handler)
 
     return 0

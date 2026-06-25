@@ -72,6 +72,25 @@ def upsert_point(
     return point_id
 
 
+def delete_points(
+    *,
+    base_url: str,
+    api_key: str,
+    collection_name: str,
+    point_ids: list[str],
+    timeout_seconds: float,
+) -> None:
+    if not point_ids:
+        return
+    _request_json(
+        "POST",
+        _delete_points_url(base_url, collection_name, query={"wait": "true"}),
+        api_key=api_key,
+        payload={"points": point_ids},
+        timeout_seconds=timeout_seconds,
+    )
+
+
 def search_points(
     *,
     base_url: str,
@@ -151,3 +170,10 @@ def _points_url(base_url: str, collection_name: str, *, query: dict[str, str] | 
 
 def _search_url(base_url: str, collection_name: str) -> str:
     return urljoin(base_url.rstrip("/") + "/", f"collections/{collection_name}/points/search")
+
+
+def _delete_points_url(base_url: str, collection_name: str, *, query: dict[str, str] | None = None) -> str:
+    url = urljoin(base_url.rstrip("/") + "/", f"collections/{collection_name}/points/delete")
+    if not query:
+        return url
+    return f"{url}?{urlencode(query)}"

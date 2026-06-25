@@ -82,10 +82,10 @@ def prune_memory_records(
     max_items: int,
     max_ttl: int,
     prune_strategy: str,
-) -> None:
+) -> list[dict[str, Any]]:
     paths = list_memory_record_paths(state_dir, agent_slug, strategy_slug)
     if not paths:
-        return
+        return []
 
     records: list[tuple[Path, dict[str, Any]]] = []
     now = int(time.time())
@@ -94,12 +94,14 @@ def prune_memory_records(
         if isinstance(data, dict):
             records.append((path, data))
 
+    removed_records: list[dict[str, Any]] = []
     if max_ttl > 0:
         for path, data in list(records):
             created_at = int(data.get("created_at", 0))
             if created_at and now - created_at > max_ttl:
                 path.unlink(missing_ok=True)
                 records.remove((path, data))
+                removed_records.append(data)
 
     if max_items > 0 and len(records) > max_items:
         if prune_strategy == "lowest_score":
@@ -107,8 +109,10 @@ def prune_memory_records(
         else:
             records.sort(key=lambda item: int(item[1].get("created_at", 0)))
         excess = len(records) - max_items
-        for path, _ in records[:excess]:
+        for path, data in records[:excess]:
             path.unlink(missing_ok=True)
+            removed_records.append(data)
+    return removed_records
 
 
 def memory_stats(records: list[dict[str, Any]]) -> dict[str, Any]:
