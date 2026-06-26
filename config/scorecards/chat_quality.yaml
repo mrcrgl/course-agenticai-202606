@@ -1,0 +1,55 @@
+slug: chat_quality
+name: Chat Quality
+event: on_llm_reply
+llm_sample_rate: 0.2
+thresholds:
+  green: 0.8
+  yellow: 0.6
+checks:
+  word_count:
+    enabled: true
+    weight: 0.2
+    direction: range
+    min: 8
+    max: 350
+  input_tokens:
+    enabled: true
+    weight: 0.1
+    direction: lower_is_better
+    target: 2500
+    max: 8000
+  output_tokens:
+    enabled: true
+    weight: 0.15
+    direction: range
+    min: 20
+    max: 1200
+  time_to_first_token:
+    enabled: true
+    weight: 0.15
+    direction: lower_is_better
+    target: 1.5
+    max: 8.0
+  tools_called:
+    enabled: true
+    weight: 0.1
+    direction: lower_is_better
+    target: 4
+    max: 16
+  tools_available:
+    enabled: true
+    weight: 0.05
+    direction: higher_is_better
+    min: 0
+    target: 1
+  latency:
+    enabled: true
+    weight: 0.15
+    direction: lower_is_better
+    target: 8.0
+    max: 60.0
+  content_language:
+    enabled: true
+    weight: 0.1
+    sample_rate: 1.0
+    expected: en

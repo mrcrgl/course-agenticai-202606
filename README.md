@@ -10,6 +10,7 @@ An educational Python CLI for experimenting with an agentic chat loop, YAML-base
 - Sends chat messages to an OpenAI-compatible streaming chat completions endpoint.
 - Can compare two strings by generating embeddings and computing cosine similarity.
 - Can store embedded memory in a local Qdrant instance for semantic retrieval.
+- Scores chat replies with configurable scorecards and stores the results in local YAML state.
 - Lets you switch between short-slug agents such as `tutor` and `architect`.
 
 ## Requirements
@@ -66,6 +67,8 @@ Notes:
 
 Agent profiles live in `config/agents/` as YAML files.
 Memory strategies live in `config/memory/` as YAML files.
+Scorecards live in `config/scorecards/` as YAML files.
+Guardrail sets live in `config/guardrails/` as YAML files.
 MCP integration configs live in `config/integrations/` as YAML files.
 The repository includes `config/integrations/documents.yaml` for the local documents server and `config/integrations/github.yaml` for the GitHub MCP server.
 Skills are discovered from `./agents/skills`, `./.skills`, and `~/.agents/skills`.
@@ -87,6 +90,8 @@ Each agent should define:
 The base system prompt lives in `config/base_system_prompt.yaml` and is injected into every call before the active agent profile.
 
 Memory strategy links live on each agent profile in `memory_strategies`.
+Scorecard links live on each agent profile in `scorecards`.
+Guardrail set links live on each agent profile in `guardrail_sets`.
 
 The shipped examples are:
 
@@ -112,6 +117,7 @@ PYTHONPATH=src .venv/bin/python -m agentic_cli compare "foo" "bar"
 PYTHONPATH=src .venv/bin/python -m agentic_cli new my_function
 PYTHONPATH=src .venv/bin/python -m agentic_cli run my_function
 PYTHONPATH=src .venv/bin/python -m agentic_cli mcp-server documents
+PYTHONPATH=src .venv/bin/python -m agentic_cli scorecards
 PYTHONPATH=src .venv/bin/python -m agentic_cli chat "Hello there"
 ```
 
@@ -226,6 +232,33 @@ If `embedded: true`, the CLI writes vector records to Qdrant and uses semantic m
 Derived memory entries are written to `state/memory/<agent>/<strategy>/`.
 
 Documents are stored in `state/documents/` as YAML files with document metadata and content.
+
+## Guardrails
+
+Guardrails validate user prompts before they are rendered, audited, sent to memory, or sent to the LLM.
+Every guardrail set linked in the active agent profile is executed in order, and the first failing rule rejects the prompt immediately.
+
+The default `default_input_safety` set blocks:
+
+- email addresses
+- base64-like encoded content
+- whitespace-delimited strings longer than 32 characters
+- prompts longer than 3000 characters
+- configured German and English bad words
+- valid IBAN numbers
+
+## Scorecards
+
+Scorecards evaluate each successful `on_llm_reply` event for agents that link them in `config/agents/*.yaml`.
+The default `chat_quality` scorecard checks reply length, estimated or reported token usage, time to first token, tool usage, available tools, latency, and sampled content language.
+
+Results are written to `state/scorecards/<agent>/<scorecard>/`.
+
+Serve the local dashboard for the last 100 scorecard results:
+
+```bash
+PYTHONPATH=src .venv/bin/python -m agentic_cli scorecards --host 127.0.0.1 --port 8765
+```
 
 To run Qdrant locally:
 

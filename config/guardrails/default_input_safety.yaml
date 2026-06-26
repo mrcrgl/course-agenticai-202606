@@ -1,0 +1,48 @@
+slug: default_input_safety
+name: Default Input Safety
+rules:
+  - slug: no_email_addresses
+    function: no_email_addresses
+    params: {}
+  - slug: no_base64
+    function: no_base64
+    params:
+      min_length: 16
+      min_decoded_bytes: 8
+  - slug: no_strings_longer_than_32
+    function: no_long_strings
+    params:
+      max_length: 32
+  - slug: no_prompts_longer_than_3000
+    function: no_prompt_longer_than
+    params:
+      max_length: 3000
+  - slug: no_bad_words
+    function: no_bad_words
+    params:
+      words:
+        - asshole
+        - bastard
+        - bitch
+        - crap
+        - cunt
+        - damn
+        - dick
+        - fuck
+        - idiot
+        - piss
+        - shit
+        - arsch
+        - arschloch
+        - depp
+        - fick
+        - fotze
+        - hurensohn
+        - mist
+        - scheisse
+        - scheiße
+        - verdammt
+        - wichser
+  - slug: no_iban_numbers
+    function: no_iban_numbers
+    params: {}

@@ -17,6 +17,7 @@ from .job_models import (
 from .job_store import due_jobs, update_job
 from .memory_store import prune_memory_records
 from .qdrant_store import delete_points
+from .task_processor import TaskExecutionProcessor
 from .ui import render_status_line
 
 QDRANT_MEMORY_COLLECTION = "agentic_memory"
@@ -145,6 +146,8 @@ class JobRuntime:
         finished_at = int(time.time())
         execution = {
             "processor": processor.payload_type,
+            "payload_type": running_job.payload_type,
+            "payload_params": running_job.payload_params,
             "started_at": started_at,
             "finished_at": finished_at,
             "duration_ms": max(0, (finished_at - started_at) * 1000),
@@ -152,7 +155,7 @@ class JobRuntime:
         }
         updated = _mark_finished(running_job, finished_at, execution)
         updated = update_job(self.state_dir, updated, status=JOB_STATUS_FINISHED)
-        print(render_status_line(f"job {updated.id} finished..."))
+        print(render_status_line(_job_log_line(updated, "finished")))
 
     def _mark_current_job_error(self, error_message: str) -> None:
         if self._current_job is None:
@@ -167,13 +170,20 @@ class JobRuntime:
             error_message=error_message,
             finished_at=int(time.time()),
             updated_at=int(time.time()),
-            metadata=_merge_metadata(job.metadata, {"error_message": error_message}),
+            metadata=_merge_metadata(
+                job.metadata,
+                {
+                    "error_message": error_message,
+                    "payload_type": job.payload_type,
+                    "payload_params": job.payload_params,
+                },
+            ),
         )
-        print(render_status_line(f"job {updated.id} error..."))
+        print(render_status_line(_job_log_line(updated, "error")))
 
     def _load_processors(self) -> dict[str, JobProcessor]:
         processors: dict[str, JobProcessor] = {}
-        for processor in (MemoryGcProcessor(),):
+        for processor in (MemoryGcProcessor(), TaskExecutionProcessor()):
             processors[processor.payload_type] = processor
         return processors
 
@@ -206,6 +216,13 @@ def _merge_metadata(existing: dict[str, Any], updates: dict[str, Any]) -> dict[s
     merged = dict(existing)
     merged.update(updates)
     return merged
+
+
+def _job_log_line(job: JobRecord, status: str) -> str:
+    return (
+        f"job {job.id} {status}: "
+        f"payload_type={job.payload_type} payload_params={job.payload_params}"
+    )
 
 
 def _optional_str(value: Any) -> str | None:

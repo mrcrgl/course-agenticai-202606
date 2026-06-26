@@ -7,12 +7,17 @@ from .config_models import (
     AgentProfile,
     BaseSystemPrompt,
     FilesystemWhitelistProfile,
+    GuardrailRuleSpec,
+    GuardrailSetProfile,
     MCPIntegrationProfile,
     MemoryDerivationSpec,
     MemoryFieldSpec,
     MemoryInjectionSpec,
     MemoryRetentionSpec,
     MemoryStrategyProfile,
+    ScorecardCheckSpec,
+    ScorecardProfile,
+    ScorecardThresholds,
 )
 from .yaml_store import read_yaml
 
@@ -50,6 +55,30 @@ def list_memory_strategies(config_dir: Path) -> tuple[MemoryStrategyProfile, ...
     return tuple(_load_memory_strategy(path) for path in sorted(memory_dir.glob("*.yaml")))
 
 
+def load_scorecard_profile(config_dir: Path, slug: str) -> ScorecardProfile:
+    scorecard_path = config_dir / "scorecards" / f"{slug}.yaml"
+    return _load_scorecard_profile(scorecard_path)
+
+
+def list_scorecard_profiles(config_dir: Path) -> tuple[ScorecardProfile, ...]:
+    scorecards_dir = config_dir / "scorecards"
+    if not scorecards_dir.exists():
+        return ()
+    return tuple(_load_scorecard_profile(path) for path in sorted(scorecards_dir.glob("*.yaml")))
+
+
+def load_guardrail_set(config_dir: Path, slug: str) -> GuardrailSetProfile:
+    guardrail_path = config_dir / "guardrails" / f"{slug}.yaml"
+    return _load_guardrail_set(guardrail_path)
+
+
+def list_guardrail_sets(config_dir: Path) -> tuple[GuardrailSetProfile, ...]:
+    guardrails_dir = config_dir / "guardrails"
+    if not guardrails_dir.exists():
+        return ()
+    return tuple(_load_guardrail_set(path) for path in sorted(guardrails_dir.glob("*.yaml")))
+
+
 def load_mcp_integration(config_dir: Path, key: str) -> MCPIntegrationProfile:
     integration_path = config_dir / "integrations" / f"{key}.yaml"
     return _load_mcp_integration(integration_path, key=key)
@@ -69,6 +98,14 @@ def list_mcp_integrations(config_dir: Path) -> tuple[MCPIntegrationProfile, ...]
 
 def load_agent_memory_strategies(config_dir: Path, agent: AgentProfile) -> tuple[MemoryStrategyProfile, ...]:
     return tuple(load_memory_strategy(config_dir, slug) for slug in agent.memory_strategies)
+
+
+def load_agent_scorecards(config_dir: Path, agent: AgentProfile) -> tuple[ScorecardProfile, ...]:
+    return tuple(load_scorecard_profile(config_dir, slug) for slug in agent.scorecards)
+
+
+def load_agent_guardrail_sets(config_dir: Path, agent: AgentProfile) -> tuple[GuardrailSetProfile, ...]:
+    return tuple(load_guardrail_set(config_dir, slug) for slug in agent.guardrail_sets)
 
 
 def _resolve_agent_path(config_dir: Path, slug: str | None) -> Path:
@@ -126,7 +163,10 @@ def _load_agent_profile(agent_path: Path) -> AgentProfile:
         default=_as_bool(data.get("default", False)),
         model=str(data.get("model", "")).strip(),
         memory_strategies=_as_string_tuple(data.get("memory_strategies", ())),
+        scorecards=_as_string_tuple(data.get("scorecards", ())),
+        guardrail_sets=_as_string_tuple(data.get("guardrail_sets", ())),
         tool_policy=_as_string_tuple(data.get("tool_policy", ())),
+        task_tool_policy=_as_string_tuple(data.get("task_tool_policy", ())),
         role=str(data["role"]).strip(),
         boundaries=_as_string_tuple(data.get("boundaries", ())),
         dos=_as_string_tuple(data.get("dos", ())),
@@ -199,6 +239,90 @@ def _load_memory_fields(value: object) -> tuple[MemoryFieldSpec, ...]:
             )
         )
     return tuple(fields)
+
+
+def _load_scorecard_profile(path: Path) -> ScorecardProfile:
+    data = read_yaml(path)
+    if not isinstance(data, dict):
+        raise ValueError(f"{path} must contain a mapping")
+
+    thresholds = data.get("thresholds", {})
+    if not isinstance(thresholds, dict):
+        raise ValueError(f"{path} thresholds must contain a mapping")
+
+    checks = data.get("checks", {})
+    if not isinstance(checks, dict):
+        raise ValueError(f"{path} checks must contain a mapping")
+
+    return ScorecardProfile(
+        slug=str(data["slug"]).strip(),
+        name=str(data.get("name", data["slug"])).strip(),
+        event=str(data.get("event", "on_llm_reply")).strip(),
+        llm_sample_rate=float(data.get("llm_sample_rate", 0.0)),
+        thresholds=ScorecardThresholds(
+            green=float(thresholds.get("green", 0.8)),
+            yellow=float(thresholds.get("yellow", 0.6)),
+        ),
+        checks=_load_scorecard_checks(checks),
+    )
+
+
+def _load_scorecard_checks(checks: dict[object, object]) -> tuple[ScorecardCheckSpec, ...]:
+    loaded: list[ScorecardCheckSpec] = []
+    for slug, raw_spec in checks.items():
+        if not isinstance(raw_spec, dict):
+            raise ValueError(f"scorecard check {slug} must contain a mapping")
+        params = dict(raw_spec)
+        enabled = _as_bool(params.pop("enabled", True))
+        weight = float(params.pop("weight", 1.0))
+        sample_rate = float(params.pop("sample_rate", 1.0))
+        loaded.append(
+            ScorecardCheckSpec(
+                slug=str(slug).strip(),
+                enabled=enabled,
+                weight=weight,
+                sample_rate=sample_rate,
+                params=params,
+            )
+        )
+    return tuple(loaded)
+
+
+def _load_guardrail_set(path: Path) -> GuardrailSetProfile:
+    data = read_yaml(path)
+    if not isinstance(data, dict):
+        raise ValueError(f"{path} must contain a mapping")
+
+    rules = data.get("rules", ())
+    if not isinstance(rules, list):
+        raise ValueError(f"{path} rules must contain a list")
+
+    return GuardrailSetProfile(
+        slug=str(data["slug"]).strip(),
+        name=str(data.get("name", data["slug"])).strip(),
+        rules=_load_guardrail_rules(rules),
+    )
+
+
+def _load_guardrail_rules(rules: list[object]) -> tuple[GuardrailRuleSpec, ...]:
+    loaded: list[GuardrailRuleSpec] = []
+    for item in rules:
+        if not isinstance(item, dict):
+            raise ValueError("guardrail rule entries must contain mappings")
+        params = item.get("params", {})
+        if not isinstance(params, dict):
+            raise ValueError("guardrail rule params must contain a mapping")
+        function = str(item.get("function", item.get("check", ""))).strip()
+        if not function:
+            raise ValueError("guardrail rule must define a function")
+        loaded.append(
+            GuardrailRuleSpec(
+                slug=str(item.get("slug", function)).strip(),
+                function=function,
+                params=dict(params),
+            )
+        )
+    return tuple(loaded)
 
 
 def _load_mcp_integration(path: Path, *, key: str | None = None) -> MCPIntegrationProfile:

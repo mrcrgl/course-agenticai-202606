@@ -32,23 +32,29 @@ class ToolPort:
         self.mcp = MCPToolPort(config_dir=config_dir, timeout_seconds=timeout_seconds)
 
     def list_tools(self, agent: AgentProfile) -> tuple[ToolSummary, ...]:
-        summaries = list(builtin_tool_summaries(agent.tool_policy))
+        return self.list_tools_for_policies(agent.tool_policy)
+
+    def list_tools_for_policies(self, policies: tuple[str, ...]) -> tuple[ToolSummary, ...]:
+        summaries = list(builtin_tool_summaries(policies))
         for tool in self.mcp.list_tools():
             summaries.append(
                 ToolSummary(
                     name=tool.name,
                     description=tool.description,
-                    available=self.is_enabled(agent, tool.name),
+                    available=self.is_enabled_by_policies(policies, tool.name),
                 )
             )
         return tuple(summaries)
 
     def openai_tool_specs(self, agent: AgentProfile) -> list[dict[str, Any]]:
-        specs = list(builtin_tool_specs(agent.tool_policy))
+        return self.openai_tool_specs_for_policies(agent.tool_policy)
+
+    def openai_tool_specs_for_policies(self, policies: tuple[str, ...]) -> list[dict[str, Any]]:
+        specs = list(builtin_tool_specs(policies))
         for tool in self.mcp.openai_tool_specs():
             function = tool.get("function", {})
             tool_name = str(function.get("name", ""))
-            if self.is_enabled(agent, tool_name):
+            if self.is_enabled_by_policies(policies, tool_name):
                 specs.append(tool)
         return specs
 
@@ -56,7 +62,16 @@ class ToolPort:
         return self.mcp.server_statuses()
 
     def execute(self, agent: AgentProfile, tool_name: str, arguments: dict[str, Any]) -> ToolExecutionResult:
-        if not self.is_enabled(agent, tool_name):
+        return self.execute_with_policies(agent, tool_name, arguments, agent.tool_policy)
+
+    def execute_with_policies(
+        self,
+        agent: AgentProfile,
+        tool_name: str,
+        arguments: dict[str, Any],
+        policies: tuple[str, ...],
+    ) -> ToolExecutionResult:
+        if not self.is_enabled_by_policies(policies, tool_name):
             raise ToolPortError(f"tool {tool_name} is not enabled for agent {agent.slug}")
         if self.mcp.resolve_tool(tool_name) is not None:
             try:
@@ -78,7 +93,9 @@ class ToolPort:
             raise ToolPortError(str(exc)) from exc
 
     def is_enabled(self, agent: AgentProfile, tool_name: str) -> bool:
-        policies = agent.tool_policy
+        return self.is_enabled_by_policies(agent.tool_policy, tool_name)
+
+    def is_enabled_by_policies(self, policies: tuple[str, ...], tool_name: str) -> bool:
         if not policies:
             return False
         return any(_policy_matches_tool_name(policy, tool_name) for policy in policies)

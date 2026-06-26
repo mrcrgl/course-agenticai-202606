@@ -28,9 +28,11 @@ def handle(args: Namespace) -> int:
             state_dir=settings.state_dir,
             api_base_url=settings.api_base_url,
             api_key=settings.api_key,
+            model=settings.model,
             embedding_model=settings.embedding_model,
             qdrant_url=settings.qdrant_url,
             timeout_seconds=settings.timeout_seconds,
+            skill_max_user_messages=settings.skill_max_user_messages,
         ),
     )
     if not args.quiet:

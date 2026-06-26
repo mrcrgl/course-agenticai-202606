@@ -113,9 +113,11 @@ class JobRuntimeContext:
     state_dir: Path
     api_base_url: str
     api_key: str
+    model: str
     embedding_model: str
     qdrant_url: str
     timeout_seconds: float
+    skill_max_user_messages: int
 
 
 def _as_dict(value: Any) -> dict[str, Any]:

@@ -15,6 +15,7 @@ from urllib.request import Request, urlopen
 
 from .document_store import create_document
 from .job_tools import job_tool_definitions
+from .task_tools import task_tool_definitions
 from .tool_definitions import BuiltinToolDefinition
 from .config_models import AgentProfile
 from .skills_service import SkillService, SkillServiceError
@@ -77,7 +78,11 @@ def builtin_tool_definitions() -> tuple[BuiltinToolDefinition, ...]:
         ),
         BuiltinToolDefinition(
             name="run_container_shell",
-            description="Run a shell command in a disposable Docker container with optional bind mount access.",
+            description=(
+                "Use this for local filesystem inspection, file creation/update, and code execution "
+                "inside a disposable Docker container. The project root is mounted by default; "
+                "whitelisted folders can be mounted with mount_dir."
+            ),
             parameters={
                 "type": "object",
                 "properties": {
@@ -126,6 +131,7 @@ def builtin_tool_definitions() -> tuple[BuiltinToolDefinition, ...]:
             handler=_tool_web_search,
         ),
         *job_tool_definitions(),
+        *task_tool_definitions(),
     )
 
 

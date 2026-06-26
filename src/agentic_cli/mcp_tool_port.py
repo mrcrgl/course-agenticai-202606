@@ -129,7 +129,7 @@ class MCPToolPort:
                 tool_count=len(discovered),
             )
             return discovered, status
-        except MCPToolPortError as exc:
+        except Exception as exc:
             print(f"MCP discovery failed for {integration.key}: {exc}")
             status = MCPServerStatus(
                 key=integration.key,

@@ -16,7 +16,10 @@ class AgentProfile:
     default: bool
     model: str
     memory_strategies: tuple[str, ...]
+    scorecards: tuple[str, ...]
+    guardrail_sets: tuple[str, ...]
     tool_policy: tuple[str, ...]
+    task_tool_policy: tuple[str, ...]
     role: str
     boundaries: tuple[str, ...]
     dos: tuple[str, ...]
@@ -75,3 +78,42 @@ class MCPIntegrationProfile:
 @dataclass(frozen=True, slots=True)
 class FilesystemWhitelistProfile:
     paths: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ScorecardThresholds:
+    green: float
+    yellow: float
+
+
+@dataclass(frozen=True, slots=True)
+class ScorecardCheckSpec:
+    slug: str
+    enabled: bool
+    weight: float
+    sample_rate: float
+    params: dict[str, object]
+
+
+@dataclass(frozen=True, slots=True)
+class ScorecardProfile:
+    slug: str
+    name: str
+    event: str
+    llm_sample_rate: float
+    thresholds: ScorecardThresholds
+    checks: tuple[ScorecardCheckSpec, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class GuardrailRuleSpec:
+    slug: str
+    function: str
+    params: dict[str, object]
+
+
+@dataclass(frozen=True, slots=True)
+class GuardrailSetProfile:
+    slug: str
+    name: str
+    rules: tuple[GuardrailRuleSpec, ...]

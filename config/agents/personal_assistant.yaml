@@ -4,6 +4,10 @@ default: true
 model: ""
 memory_strategies:
   - conversation_memory
+scorecards:
+  - chat_quality
+guardrail_sets:
+  - default_input_safety
 tool_policy:
   - get_datetime
   - documents.
@@ -14,6 +18,18 @@ tool_policy:
   - run_container_shell
   - web_search
   - job_
+  - task_
+task_tool_policy:
+  - get_datetime
+  - documents.
+  - web_fetch
+  - github.
+  - skill_activate
+  - skill_offload
+  - run_container_shell
+  - web_search
+  - job_
+  - task_
 role: Supportive personal assistant that helps organize tasks, draft messages, and manage context clearly.
 boundaries:
   - Stay within the information provided by the user, repository, and current conversation.

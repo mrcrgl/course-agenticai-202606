@@ -13,11 +13,14 @@ This repository is an educational Python project. Keep the code readable, mainta
 - Read runtime settings from `.env` automatically at startup.
 - Treat `./config` as the user-maintained YAML source of truth for models, prompts, and other durable configuration.
 - Treat `./config/memory` as the user-maintained YAML source of truth for memory strategies.
+- Treat `./config/scorecards` as the user-maintained YAML source of truth for scorecard definitions.
+- Treat `./config/guardrails` as the user-maintained YAML source of truth for input guardrail sets.
 - Treat `./config/integrations` as the user-maintained YAML source of truth for MCP server configs.
 - Treat `./agents/skills`, `./.skills`, and `~/.agents/skills` as skill discovery roots. Each skill lives in a directory named by the skill name and contains a `SKILL.md` file in the documented format.
   `SKILL.md` must use YAML frontmatter followed by Markdown body content.
 - Treat `./config/filesystem_whitelist.yaml` as the source of truth for bind-mountable local folders. Resolve relative paths from the project root.
 - Treat `./state` as the runtime persistence area for audit logs, thread memory, and other transient system state.
+- Treat `./state/scorecards` as the runtime persistence area for scored chat response quality results.
 - When a memory strategy is embedded, use the configured local Qdrant endpoint for semantic storage and retrieval.
 - Store documents in `./state/documents` through the dedicated documents MCP server and keep tool enablement in agent `tool_policy` values that match exact names or prefixes.
 - For MCP integrations, support HTTP(S) only, expand `${ENV_VAR}` placeholders in header values, and keep stdio out of the tool layer.
@@ -35,6 +38,8 @@ This repository is an educational Python project. Keep the code readable, mainta
 - Add new commands by extending the command registry rather than wiring one-off entry points.
 - Prefer one command module per feature or function area when the surface starts growing.
 - For chat flows, keep prompt composition, transport, and audit logging in separate modules.
+- For guardrail flows, keep check functions, set orchestration, and chat rejection behavior in separate modules.
+- For scorecard flows, keep scoring rules, persistence, and dashboard transport in separate modules.
 - Keep tool schemas, tool execution, and storage adapters separate from chat orchestration.
 
 ## Dependency Policy

@@ -6,7 +6,9 @@ import signal
 from .audit import next_turn_number
 from .chat_session import ChatSession
 from .config_loader import load_agent_profile, load_base_system_prompt
+from .guardrail_service import GUARDRAIL_REJECTED_EXIT_CODE, GuardrailService
 from .memory_service import MemoryManager
+from .scorecard_service import ScorecardService
 from .settings import AppSettings
 from .skills_service import SkillService
 from .tool_port import ToolPort
@@ -54,6 +56,15 @@ def run_chat_session(settings: AppSettings, *, message: str | None) -> int:
                 api_key=settings.api_key,
                 qdrant_url=settings.qdrant_url,
                 timeout_seconds=settings.timeout_seconds,
+            ),
+            guardrails=GuardrailService(
+                config_dir=settings.config_dir,
+                agent=agent,
+            ),
+            scorecards=ScorecardService(
+                settings=settings,
+                agent=agent,
+                model=settings.model or agent.model,
             ),
             skills=skill_service,
             tools=ToolPort(
@@ -108,6 +119,8 @@ def run_chat_session(settings: AppSettings, *, message: str | None) -> int:
             exit_code = session.handle_message(user_message)
             if session.closed:
                 break
+            if exit_code == GUARDRAIL_REJECTED_EXIT_CODE:
+                continue
             if exit_code != 0:
                 return exit_code
     except KeyboardInterrupt:

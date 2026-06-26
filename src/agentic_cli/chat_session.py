@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import time
 from dataclasses import asdict
+from typing import Any
 
 from .audit import write_request_audit, write_response_audit
 from .chat_commands import (
@@ -15,8 +16,11 @@ from .chat_commands import (
     format_tool_list,
 )
 from .config_models import AgentProfile, BaseSystemPrompt
+from .guardrail_service import GUARDRAIL_REJECTED_EXIT_CODE, GuardrailService
 from .memory_service import MemoryManager
 from .prompt_builder import build_system_prompt
+from .scorecard_models import ScorecardReplyEvent
+from .scorecard_service import ScorecardService
 from .settings import AppSettings
 from .skills_service import SkillService, SkillServiceError
 from .tool_models import ToolCall
@@ -35,6 +39,8 @@ class ChatSession:
         model: str,
         turn: int,
         memory: MemoryManager,
+        guardrails: GuardrailService,
+        scorecards: ScorecardService,
         skills: SkillService,
         tools: ToolPort,
     ) -> None:
@@ -46,6 +52,8 @@ class ChatSession:
         self.closed = False
         self.conversation: list[dict[str, str]] = []
         self.memory = memory
+        self.guardrails = guardrails
+        self.scorecards = scorecards
         self.skills = skills
         self.tools = tools
 
@@ -55,6 +63,7 @@ class ChatSession:
 
     def show_banner(self) -> None:
         memory_names = ", ".join(strategy.slug for strategy in self.memory.strategies) or "none"
+        guardrail_names = ", ".join(guardrail_set.slug for guardrail_set in self.guardrails.sets) or "none"
         tool_names = ", ".join(tool.name for tool in self.tools.list_tools(self.agent) if tool.available) or "none"
         active_skills = ", ".join(skill.name for skill in self.skills.active_skills()) or "none"
         print(
@@ -71,6 +80,7 @@ class ChatSession:
                         "Current Context",
                         (
                             f"memory strategies: {memory_names}",
+                            f"guardrail sets: {guardrail_names}",
                             f"active skills: {active_skills}",
                             f"enabled tools: {tool_names}",
                         ),
@@ -178,6 +188,20 @@ class ChatSession:
         return 1
 
     def _run_turn(self, user_message: str) -> int:
+        rejection = self.guardrails.validate_user_prompt(user_message)
+        if rejection is not None:
+            print(
+                render_box(
+                    "Guardrail Rejection",
+                    (
+                        f"reason: {rejection.reason}",
+                        f"set: {rejection.set_slug}",
+                        f"rule: {rejection.rule_slug}",
+                    ),
+                )
+            )
+            return GUARDRAIL_REJECTED_EXIT_CODE
+
         user_entry = {"role": "user", "content": user_message}
         print(render_box("You", user_message))
         request_messages = self._build_request_messages(user_message, user_entry)
@@ -198,7 +222,7 @@ class ChatSession:
         write_request_audit(self.settings.state_dir, self.turn, request_record)
 
         try:
-            assistant_message, tool_trace, conversation = self._run_tool_enabled_response(
+            assistant_message, tool_trace, conversation, response_metrics = self._run_tool_enabled_response(
                 request_messages,
                 conversation,
             )
@@ -232,6 +256,12 @@ class ChatSession:
             trigger="on_llm_reply",
             turn=self.turn,
             transcript=self.conversation[1:],
+        )
+        self._evaluate_scorecards(
+            request_messages=request_messages,
+            assistant_text=assistant_text,
+            tool_trace=tool_trace,
+            response_metrics=response_metrics,
         )
         auto_offloaded = self.skills.advance_user_message()
         if auto_offloaded:
@@ -269,6 +299,19 @@ class ChatSession:
             timeout_seconds=self.settings.timeout_seconds,
         )
 
+    def _build_guardrail_service(self) -> GuardrailService:
+        return GuardrailService(
+            config_dir=self.settings.config_dir,
+            agent=self.agent,
+        )
+
+    def _build_scorecard_service(self) -> ScorecardService:
+        return ScorecardService(
+            settings=self.settings,
+            agent=self.agent,
+            model=self.model,
+        )
+
     def _build_request_messages(
         self, user_message: str, user_entry: dict[str, str]
     ) -> list[dict[str, str]]:
@@ -283,11 +326,14 @@ class ChatSession:
         self,
         request_messages: list[dict[str, str]],
         conversation: list[dict[str, str]],
-    ) -> tuple[dict[str, object], list[dict[str, str]], list[dict[str, str]]]:
+    ) -> tuple[dict[str, object], list[dict[str, str]], list[dict[str, str]], dict[str, Any]]:
         messages = list(request_messages)
         tool_trace: list[dict[str, str]] = []
         consecutive_tool_calls = 0
         available_tools = self.tools.openai_tool_specs(self.agent)
+        started_at = time.perf_counter()
+        first_token_at: float | None = None
+        usage: dict[str, Any] | None = None
 
         while True:
             response_stream = BoxStream("Assistant")
@@ -303,15 +349,22 @@ class ChatSession:
                     tools=available_tools,
                     timeout_seconds=self.settings.timeout_seconds,
                 ):
+                    raw_usage = event.get("usage")
+                    if isinstance(raw_usage, dict):
+                        usage = raw_usage
                     for choice in event.get("choices") or []:
                         delta = choice.get("delta") or {}
                         content = delta.get("content")
                         if content:
+                            if first_token_at is None:
+                                first_token_at = time.perf_counter()
                             text = str(content)
                             assistant_content_parts.append(text)
                             response_stream.write(text)
                         raw_tool_calls = delta.get("tool_calls") or []
                         if isinstance(raw_tool_calls, list):
+                            if raw_tool_calls and first_token_at is None:
+                                first_token_at = time.perf_counter()
                             for raw_call in raw_tool_calls:
                                 if not isinstance(raw_call, dict):
                                     continue
@@ -366,7 +419,18 @@ class ChatSession:
             conversation.append(assistant_message)
 
             if not tool_calls:
-                return assistant_message, tool_trace, conversation
+                return (
+                    assistant_message,
+                    tool_trace,
+                    conversation,
+                    {
+                        "started_at": started_at,
+                        "first_token_at": first_token_at,
+                        "finished_at": time.perf_counter(),
+                        "usage": usage,
+                        "tools_available": len(available_tools),
+                    },
+                )
 
             for call in tool_calls:
                 consecutive_tool_calls += 1
@@ -398,6 +462,47 @@ class ChatSession:
                 messages.append(tool_message)
                 conversation.append(tool_message)
 
+    def _evaluate_scorecards(
+        self,
+        *,
+        request_messages: list[dict[str, str]],
+        assistant_text: str,
+        tool_trace: list[dict[str, str]],
+        response_metrics: dict[str, Any],
+    ) -> None:
+        try:
+            results = self.scorecards.evaluate_on_llm_reply(
+                ScorecardReplyEvent(
+                    agent_slug=self.agent.slug,
+                    turn=self.turn,
+                    messages=[dict(message) for message in request_messages],
+                    assistant_message=assistant_text,
+                    tool_trace=[dict(entry) for entry in tool_trace],
+                    tools_available=int(response_metrics.get("tools_available", 0)),
+                    started_at=float(response_metrics["started_at"]),
+                    first_token_at=(
+                        float(response_metrics["first_token_at"])
+                        if response_metrics.get("first_token_at") is not None
+                        else None
+                    ),
+                    finished_at=float(response_metrics["finished_at"]),
+                    usage=(
+                        dict(response_metrics["usage"])
+                        if isinstance(response_metrics.get("usage"), dict)
+                        else None
+                    ),
+                )
+            )
+        except Exception as exc:
+            print(render_status_line(f"scorecard evaluation failed: {exc}"))
+            return
+        for result in results:
+            print(
+                render_status_line(
+                    f"scorecard {result.scorecard_slug}: {result.status} ({result.score:.2f})"
+                )
+            )
+
     def _select_agent(self, slug: str) -> int:
         try:
             self.agent = self._load_agent_profile(slug)
@@ -417,6 +522,8 @@ class ChatSession:
 
         try:
             self.memory = self._build_memory_manager()
+            self.guardrails = self._build_guardrail_service()
+            self.scorecards = self._build_scorecard_service()
         except (FileNotFoundError, ValueError, KeyError) as exc:
             print(f"Configuration error: {exc}")
             return 1

@@ -6,6 +6,7 @@ from .mcp_server import COMMAND as MCP_SERVER_COMMAND
 from .new import COMMAND as NEW_COMMAND
 from .registry import Command
 from .run import COMMAND as RUN_COMMAND
+from .scorecards import COMMAND as SCORECARDS_COMMAND
 
 COMMANDS = (
     CHAT_COMMAND,
@@ -15,6 +16,7 @@ COMMANDS = (
     JOB_RUNTIME_COMMAND,
     DOCTOR_COMMAND,
     MCP_SERVER_COMMAND,
+    SCORECARDS_COMMAND,
 )
 
 __all__ = ["COMMANDS", "Command"]

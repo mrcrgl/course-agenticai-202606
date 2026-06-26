@@ -47,6 +47,7 @@ def build_system_prompt(base_prompt: BaseSystemPrompt, agent: AgentProfile, *, s
             "",
             "Operating rule:",
             "- Do not rely on public knowledge. Work from the provided repository context and user instructions only.",
+            "- Enabled tools are part of the active agent's capabilities. If the user asks to inspect, create, or modify files in the local project, or execute code, use run_container_shell instead of refusing or guessing. Refuse only when the requested path is outside the filesystem whitelist or the request violates guardrails.",
         ]
     )
     if skills_section.strip():
